@@ -1,0 +1,346 @@
+import { useState, useEffect } from "react";
+
+const createFriendKey = () => Math.random().toString(36).substring(2, 8);
+
+export default function SocialApp() { const [user, setUser] = useState(null); const [tab, setTab] = useState("feed");
+
+const [users, setUsers] = useState([]); const [posts, setPosts] = useState([]); const [messages, setMessages] = useState([]); const [stories, setStories] = useState([]);
+
+const [loginEmail, setLoginEmail] = useState(""); const [loginPassword, setLoginPassword] = useState("");
+
+const [friendKeyInput, setFriendKeyInput] = useState("");
+
+const [newPost, setNewPost] = useState(""); const [postImage, setPostImage] = useState(null);
+
+const [storyImage, setStoryImage] = useState(null);
+
+const [chatText, setChatText] = useState(""); const [chatImage, setChatImage] = useState(null); const [activeChat, setActiveChat] = useState(null);
+
+const [gallery, setGallery] = useState([]);
+
+const [notifications, setNotifications] = useState([]);
+
+const [profile, setProfile] = useState({ navn: "", efternavn: "", by: "", land: "", fodselsdato: "", om: "", avatar: null });
+
+// LOCAL STORAGE DATABASE
+
+useEffect(() => { const data = localStorage.getItem("socialData");
+
+if (data) {
+  const parsed = JSON.parse(data);
+  setUsers(parsed.users || []);
+  setPosts(parsed.posts || []);
+  setMessages(parsed.messages || []);
+  setStories(parsed.stories || []);
+}
+
+}, []);
+
+useEffect(() => { localStorage.setItem( "socialData", JSON.stringify({ users, posts, messages, stories }) ); }, [users, posts, messages, stories]);
+
+const handleImage = (file, setter) => { const reader = new FileReader(); reader.onloadend = () => setter(reader.result); if (file) reader.readAsDataURL(file); };
+
+const notify = (text) => { setNotifications([{ id: Date.now(), text }, ...notifications]);
+
+setTimeout(() => {
+  setNotifications((n) => n.slice(0, -1));
+}, 4000);
+
+};
+
+const login = () => { let existing = users.find((u) => u.email === loginEmail);
+
+if (!existing) {
+  existing = {
+    id: Date.now().toString(),
+    email: loginEmail,
+    password: loginPassword,
+    friendKey: createFriendKey(),
+    friends: [],
+    online: true
+  };
+
+  setUsers([...users, existing]);
+}
+
+existing.online = true;
+
+setUser(existing);
+
+notify("Logget ind");
+
+};
+
+const addFriend = () => { const found = users.find((u) => u.friendKey === friendKeyInput);
+
+if (!found || found.id === user.id) return;
+
+const updated = users.map((u) => {
+  if (u.id === user.id) return { ...u, friends: [...u.friends, found.id] };
+  if (u.id === found.id) return { ...u, friends: [...u.friends, user.id] };
+  return u;
+});
+
+setUsers(updated);
+
+notify("Ny ven tilføjet");
+
+setUser(updated.find((u) => u.id === user.id));
+setFriendKeyInput("");
+
+};
+
+const removeFriend = (id) => { const updated = users.map((u) => { if (u.id === user.id) return { ...u, friends: u.friends.filter((f) => f !== id) }; if (u.id === id) return { ...u, friends: u.friends.filter((f) => f !== user.id) }; return u; });
+
+setUsers(updated);
+
+notify("Ven fjernet");
+
+setUser(updated.find((u) => u.id === user.id));
+
+};
+
+const createPost = () => { if (!newPost && !postImage) return;
+
+const post = {
+  id: Date.now(),
+  text: newPost,
+  image: postImage,
+  user: user.id
+};
+
+setPosts([post, ...posts]);
+
+if (postImage) setGallery([postImage, ...gallery]);
+
+notify("Nyt opslag lavet");
+
+setNewPost("");
+setPostImage(null);
+
+};
+
+const createStory = () => { if (!storyImage) return;
+
+setStories([
+  { id: Date.now(), user: user.id, image: storyImage },
+  ...stories
+]);
+
+notify("Story lagt op");
+
+setStoryImage(null);
+
+};
+
+const sendChat = () => { if (!chatText && !chatImage) return;
+
+const msg = {
+  id: Date.now(),
+  users: [user.id, activeChat],
+  text: chatText,
+  image: chatImage,
+  sender: user.id
+};
+
+setMessages([...messages, msg]);
+
+if (chatImage) setGallery([chatImage, ...gallery]);
+
+notify("Besked sendt");
+
+setChatText("");
+setChatImage(null);
+
+};
+
+if (!user) { return ( <div className="min-h-screen flex items-center justify-center bg-green-950 text-white p-6"> <div className="bg-green-900 p-8 rounded-2xl w-full max-w-sm space-y-4"> <h1 className="text-2xl font-bold text-center">Social App</h1>
+
+<input
+        className="w-full p-2 rounded bg-green-800"
+        placeholder="Email"
+        value={loginEmail}
+        onChange={(e) => setLoginEmail(e.target.value)}
+      />
+
+      <input
+        type="password"
+        className="w-full p-2 rounded bg-green-800"
+        placeholder="Password"
+        value={loginPassword}
+        onChange={(e) => setLoginPassword(e.target.value)}
+      />
+
+      <button
+        className="w-full bg-green-600 p-2 rounded font-bold"
+        onClick={login}
+      >
+        Log ind
+      </button>
+    </div>
+  </div>
+);
+
+}
+
+const friends = users.filter((u) => user.friends.includes(u.id));
+
+const Feed = () => ( <div className="space-y-4"> <div className="flex gap-2 overflow-x-auto"> {stories.map((s) => ( <img key={s.id} src={s.image} className="w-20 h-20 rounded-xl" /> ))}
+
+<div className="flex flex-col">
+      <input
+        type="file"
+        accept="image/*"
+        onChange={(e) => handleImage(e.target.files[0], setStoryImage)}
+      />
+      <button className="bg-green-700 p-1" onClick={createStory}>
+        Story
+      </button>
+    </div>
+  </div>
+
+  <textarea
+    className="w-full p-2 rounded bg-green-800"
+    placeholder="Skriv opslag..."
+    value={newPost}
+    onChange={(e) => setNewPost(e.target.value)}
+  />
+
+  <input
+    type="file"
+    accept="image/*"
+    capture="environment"
+    onChange={(e) => handleImage(e.target.files[0], setPostImage)}
+  />
+
+  <button className="bg-green-600 px-4 py-2 rounded" onClick={createPost}>
+    Post
+  </button>
+
+  {posts.map((p) => (
+    <div key={p.id} className="bg-green-900 p-3 rounded-xl">
+      {p.text && <p>{p.text}</p>}
+      {p.image && <img src={p.image} className="rounded-xl mt-2" />}
+    </div>
+  ))}
+</div>
+
+);
+
+const Chat = () => ( <div className="space-y-4"> <div className="flex flex-wrap gap-2"> {friends.map((f) => ( <button key={f.id} className="bg-green-700 px-3 py-1 rounded flex items-center gap-2" onClick={() => setActiveChat(f.id)} > {f.email} {f.online && ( <span className="w-2 h-2 bg-green-400 rounded-full" /> )} </button> ))} </div>
+
+{activeChat && (
+    <>
+      <textarea
+        className="w-full p-2 rounded bg-green-800"
+        placeholder="Besked"
+        value={chatText}
+        onChange={(e) => setChatText(e.target.value)}
+      />
+
+      <input
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={(e) => handleImage(e.target.files[0], setChatImage)}
+      />
+
+      <button className="bg-green-600 px-4 py-2 rounded" onClick={sendChat}>
+        Send
+      </button>
+
+      {messages
+        .filter((m) => m.users.includes(activeChat))
+        .map((m) => (
+          <div key={m.id} className="bg-green-900 p-2 rounded">
+            {m.text && <div>{m.text}</div>}
+            {m.image && <img src={m.image} className="rounded-lg mt-1" />}
+          </div>
+        ))}
+    </>
+  )}
+</div>
+
+);
+
+const Friends = () => ( <div className="space-y-4"> <p>Din vennekode: {user.friendKey}</p>
+
+<input
+    className="w-full p-2 rounded bg-green-800"
+    placeholder="Tilføj ven via kode"
+    value={friendKeyInput}
+    onChange={(e) => setFriendKeyInput(e.target.value)}
+  />
+
+  <button className="bg-green-600 px-4 py-2 rounded" onClick={addFriend}>
+    Tilføj
+  </button>
+
+  {friends.map((f) => (
+    <div key={f.id} className="flex justify-between bg-green-900 p-2 rounded">
+      {f.email}
+      <button onClick={() => removeFriend(f.id)}>Fjern</button>
+    </div>
+  ))}
+</div>
+
+);
+
+const Profile = () => ( <div className="space-y-3"> <input type="file" accept="image/*" onChange={(e) => handleImage(e.target.files[0], (img) => setProfile({ ...profile, avatar: img }) ) } />
+
+{profile.avatar && (
+    <img src={profile.avatar} className="w-24 h-24 rounded-full" />
+  )}
+
+  <input
+    className="w-full p-2 rounded bg-green-800"
+    placeholder="Navn"
+    value={profile.navn}
+    onChange={(e) => setProfile({ ...profile, navn: e.target.value })}
+  />
+
+  <textarea
+    className="w-full p-2 rounded bg-green-800"
+    placeholder="Om mig"
+    value={profile.om}
+    onChange={(e) => setProfile({ ...profile, om: e.target.value })}
+  />
+
+  <div className="grid grid-cols-3 gap-2">
+    {gallery.map((img, i) => (
+      <img key={i} src={img} className="rounded" />
+    ))}
+  </div>
+</div>
+
+);
+
+const renderTab = () => { if (tab === "feed") return <Feed />; if (tab === "chat") return <Chat />; if (tab === "venner") return <Friends />; if (tab === "profil") return <Profile />; return <Feed />; };
+
+return ( <div className="min-h-screen bg-green-950 text-white p-4 pb-24"> {renderTab()}
+
+<div className="fixed bottom-0 left-0 right-0 grid grid-cols-4 bg-green-900 border-t border-green-800">
+    <button className="p-3" onClick={() => setTab("feed")}>
+      Feed
+    </button>
+    <button className="p-3" onClick={() => setTab("chat")}>
+      Chat
+    </button>
+    <button className="p-3" onClick={() => setTab("venner")}>
+      Venner
+    </button>
+    <button className="p-3" onClick={() => setTab("profil")}>
+      Profil
+    </button>
+  </div>
+
+  <div className="fixed top-2 right-2 space-y-2">
+    {notifications.map((n) => (
+      <div key={n.id} className="bg-green-700 px-3 py-1 rounded">
+        {n.text}
+      </div>
+    ))}
+  </div>
+</div>
+
+); }
